@@ -63,3 +63,49 @@ export type ContragentResponse = {
     id: number;
     name: string;
 }
+
+export async function getProduct(name: string, token: string): Promise<Product[] | null> {
+    try {
+        const response = await fetch(`${apiUrl}/nomenclature/?token=` + token + `&name=${name}`);
+        const data = await response.json();
+        if (!data.result) {
+            return null;
+        }
+        const result: Product[] | null = (data as { result: unknown[] }).result
+            .map((acc: unknown) => {
+                if (
+                    acc &&
+                    typeof acc === 'object' &&
+                    'id' in acc &&
+                    typeof acc.id === 'number' &&
+                    'name' in acc &&
+                    typeof acc.name === 'string' &&
+                    'prices' in acc
+                ) {
+                    return {
+                        id: acc.id,
+                        name: acc.name,
+                        prices: acc.prices || [{price: 0, price_type: 'string'}],
+                    } as ResponseData;
+                }
+                return null;
+            })
+            .filter((acc): acc is Product => acc !== null);
+        return (result);
+
+    }
+    catch (e) {
+        console.error("Ошибка при получении счетов:", e);
+        return null;
+    }
+}
+export type Product = {
+    name: string;
+    id: number;
+    prices: Prices[];
+    count?: number;
+}
+type Prices = {
+    price: number,
+    price_type: string
+}

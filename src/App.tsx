@@ -3,7 +3,7 @@ import { useForm, useWatch } from "react-hook-form";
 import {
     type ContragentResponse,
     getClient,
-    getListResponse, type ResponseData,
+    getListResponse, getProduct, type Product, type ResponseData,
 } from "./api/api-response.ts";
 import {useState} from "react";
 
@@ -37,6 +37,8 @@ function App() {
     const [costTypes, setCostTypes] = useState<ResponseData[]>([]);
     const [token, setToken] = useState<string | null>(null);
     const [contragent, setContragent] = useState<ContragentResponse | null>(null);
+    const [products, setProducts] = useState<Product[] | null>(null);
+    console.log(products)
     const telephoneValue = useWatch({
         control,
         name: "telephone"
@@ -62,7 +64,7 @@ function App() {
             if (org) setOrganizations(org);
             if (ct) setCostTypes(ct)
         } catch (e) {
-            console.error("Ошибка при получении справочников:", e);
+            alert("Ошибка при получении справочников:"+ e);
         }
     }
     const onSubmitPhone = async () => {
@@ -73,6 +75,52 @@ function App() {
             alert('Контрагент не найден');
             setContragent(null)
         } else  setContragent(client)
+    }
+    const onAddProduct = async () => {
+        const product = getValues("product");
+        if(token === null || product === null) return
+        const productsResponse = await getProduct(product, token)
+        if (!productsResponse) {
+            alert('Товары не найдены')
+        } else {
+            if (products) {
+                const newProduct = productsResponse.find(pr =>
+                    !products.some(p => p.id === pr.id)
+                );
+                if (newProduct) {
+                    newProduct.count = 1
+                    setProducts([...products, newProduct]);
+                } else {
+                    alert('Товар уже добавлен')
+                }
+            } else {
+                if(productsResponse[0]){
+                    productsResponse[0].count = 1
+                    setProducts([productsResponse[0]]);
+                }
+
+            }
+        }
+
+    }
+    const setProductCount = (product: Product, crement: '+' | '-') => {
+        if (!products) return;
+
+        const newProducts = products.map(p => {
+            if (p.id !== product.id) return p;
+
+            let newCount = p.count || 0;
+            if (crement === '+') {
+                newCount++;
+            } else {
+                newCount--;
+                if (newCount < 0) newCount = 0;
+            }
+
+            return { ...p, count: newCount };
+        }).filter(p => p.count ? p.count > 0 : 0);
+
+        setProducts(newProducts);
     }
     return (
     <>
@@ -130,12 +178,25 @@ function App() {
                 <label>Поиск товара</label>
                 <div className={'flex w-full gap-[8px] items-center'}>
                     <input className={'w-full'} placeholder="Введите название" {...register("product", { required: true })} />
-                    <button type="submit" className={'!px-[10px] !size-fit !m-0'}>Добавить</button>
+                    <button type="button" onClick={onAddProduct} className={'!px-[10px] !size-fit !m-0'}>Добавить</button>
                 </div>
-                <p>Выбран контрагент: <span>someone</span></p>
+                {products && <div>
+                    {products.map((product) => (
+                        <div key={product.id} className={'flex w-full gap-[8px] items-center justify-between'}>
+                            <div className='flex flex-col w-full items-start'>
+                                <span>{product.name}</span>
+                                <span className='opacity-50'>{product.prices[0].price * (product.count ? product.count : 1)} ₽</span>
+                            </div>
+                            <div className={'flex items-center gap-[8px] items-center justify-between'}>
+                                <button className='!w-[32px] !h-[32px] !p-0 ' type='button' onClick={() => setProductCount(product, '+')}>+</button>
+                                <span>{product.count}</span>
+                                <button className='!w-[32px] !h-[32px] !p-0' type='button' onClick={() => setProductCount(product, '-')}>-</button>
+                            </div>
+                        </div>
+                    ))}
+                </div> }
             </div>
             <div>
-                <p className={'flex w-full justify-between'}>Контрагент: <span>fsa</span></p>
                 <p className={'flex w-full justify-between'}>Итого товаров: <span></span></p>
                 <p className={'flex w-full justify-between'}>Сумма: <span></span></p>
             </div>
