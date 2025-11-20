@@ -1,6 +1,8 @@
 import './App.css'
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
+    type ContragentResponse,
+    getClient,
     getListResponse, type ResponseData,
 } from "./api/api-response.ts";
 import {useState} from "react";
@@ -18,7 +20,7 @@ type FormData = {
 };
 
 function App() {
-    const { register, handleSubmit, getValues } = useForm<FormData>({
+    const { register, handleSubmit, getValues, control } = useForm<FormData>({
         defaultValues: {
             token: "",
             telephone: null,
@@ -33,7 +35,12 @@ function App() {
     const [warehouses, setWarehouses] = useState<ResponseData[]>([]);
     const [organizations, setOrganizations] = useState<ResponseData[]>([]);
     const [costTypes, setCostTypes] = useState<ResponseData[]>([]);
-
+    const [token, setToken] = useState<string | null>(null);
+    const [contragent, setContragent] = useState<ContragentResponse | null>(null);
+    const telephoneValue = useWatch({
+        control,
+        name: "telephone"
+    })
 
     const onSubmitToken = async () => {
         const token = getValues("token");
@@ -42,6 +49,7 @@ function App() {
             alert('Failed to fetch token');
             return;
         }
+        setToken(token);
         try {
             const [acc, wh, org, ct] = await Promise.all([
                 getListResponse(token, "payboxes"),
@@ -57,7 +65,15 @@ function App() {
             console.error("Ошибка при получении справочников:", e);
         }
     }
-
+    const onSubmitPhone = async () => {
+        const tel = getValues("telephone");
+        if(token === null || tel === null) return
+        const client: ContragentResponse | null = await getClient(token, tel)
+        if (!client) {
+            alert('Контрагент не найден');
+            setContragent(null)
+        } else  setContragent(client)
+    }
     return (
     <>
         <form onSubmit={handleSubmit(onSubmitToken)} className={'w-full bg-white p-[15px] rounded-lg w-full max-w-[420px]'}>
@@ -70,9 +86,9 @@ function App() {
                 <label>Контрагент (поиск по телефону)</label>
                 <div className={'flex w-full gap-[8px] items-center'}>
                     <input className={'w-full'} placeholder="Телефон клиента" {...register("telephone", { required: true })} />
-                    <button type="submit" className={'!size-fit !m-0 !h-full'}>Поиск</button>
+                    <button type="button" onClick={onSubmitPhone} className={'!size-fit !m-0 !h-full'} disabled={!token || !telephoneValue}>Поиск</button>
                 </div>
-                <p>Выбран контрагент: <span>someone</span></p>
+                {contragent && <p>Выбран контрагент: <span>{contragent.name}</span></p>}
             </div>
             <div className={'flex flex-col w-full'}>
                 <label>Счёт поступления</label>

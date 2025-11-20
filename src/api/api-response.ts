@@ -39,3 +39,27 @@ export type ResponseData =
     | { id: number; name: string; type?: never }
     | { id: number; type: string; name?: never };
 
+
+export async function getClient(token: string, tel: number): Promise<ContragentResponse | null> {
+    try {
+        const response = await fetch(`${apiUrl}/contragents/?token=` + token + `&phone=${tel}`);
+        const data = await response.json();
+        const firstContragent = data.result[0]
+        if (!firstContragent) {
+            return null;
+        }
+        return {
+            id: firstContragent.id,
+            name: firstContragent.name,
+        };
+    }
+    catch (e) {
+            console.error("Ошибка при получении счетов:", e);
+            return null;
+        }
+}
+
+export type ContragentResponse = {
+    id: number;
+    name: string;
+}

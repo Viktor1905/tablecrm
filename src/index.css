@@ -66,3 +66,7 @@ input, select {
   padding: 10px 12px;
   border-radius: 10px;
 }
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
