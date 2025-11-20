@@ -6,6 +6,7 @@ import {
     getListResponse, getProducts, type Product, type ResponseData,
 } from "./api/api-response.ts";
 import {type ChangeEvent, useMemo, useState} from "react";
+import {apiSend} from "./api/api-send.ts";
 
 const apiUrl = import.meta.env.VITE_API_URL;
 
@@ -41,7 +42,20 @@ function App() {
     const [productArr, setProductArr] = useState<Product[] | null>(null);
     const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-    
+
+
+    const tokenValue = useWatch({ control, name: "token" });
+    const telephoneValue = useWatch({ control, name: "telephone" });
+    const accountValue = useWatch({ control, name: "account" });
+    const warehouseValue = useWatch({ control, name: "warehouse" });
+    const organizationValue = useWatch({ control, name: "organization" });
+    const costTypeValue = useWatch({ control, name: "costType" });
+    const isFormValid = !!(
+        tokenValue && telephoneValue && accountValue &&
+        warehouseValue && organizationValue && costTypeValue &&
+        contragent && productsCart?.length
+    );
+
     const cartSum = useMemo(() => {
         return productsCart?.reduce((acc, item) => acc + (item.count || 1) * item.prices[0].price, 0) || 0;
     }, [productsCart]);
@@ -49,10 +63,6 @@ function App() {
     const cartCount = useMemo(() => {
         return productsCart?.reduce((acc, item) => acc + (item.count || 1), 0) || 0;
     }, [productsCart]);
-    const telephoneValue = useWatch({
-        control,
-        name: "telephone"
-    })
 
     const onSubmitToken = async () => {
         const token = getValues("token");
@@ -75,7 +85,6 @@ function App() {
             if (ct) setCostTypes(ct)
             const productRes = await getProducts(token)
             setProductArr(productRes)
-            console.log(productRes)
         } catch (e) {
             alert("Ошибка при получении справочников:"+ e);
         }
@@ -146,10 +155,31 @@ function App() {
 
         setFilteredProducts(filtered.slice(0, 50));
     };
+    const onSubmitForm = async (formData: FormData) => {
+        if (!productsCart || !contragent) {
+            alert("Добавьте товары и контрагента");
+            return;
+        }
+        if (!token) return
+        const payload: Payload = {
+            ...formData,
+            contragent: contragent.id,
+            contragent_name: contragent.name,
+            goods: productsCart.map(p => ({
+                nomenclature: p.id,
+                nomenclature_name: p.name,
+                quantity: p.count || 1,
+                price: p.prices[0].price
+            })),
+        };
+
+        await apiSend(payload, token)
+    };
+
 
     return (
     <>
-        <form onSubmit={handleSubmit(onSubmitToken)} className={'w-full bg-white p-[15px] rounded-lg w-full max-w-[420px]'}>
+        <form onSubmit={handleSubmit(onSubmitForm)} className={'w-full bg-white p-[15px] rounded-lg w-full max-w-[420px]'}>
             <div className={'flex flex-col w-full'}>
                 <label>Токен кассы</label>
                 <input placeholder="Токен" {...register("token", { required: true })} />
@@ -158,7 +188,7 @@ function App() {
             <div className={'flex flex-col w-full'}>
                 <label>Контрагент (поиск по телефону)</label>
                 <div className={'flex w-full gap-[8px] items-center'}>
-                    <input className={'w-full'} placeholder="Телефон клиента" {...register("telephone", { required: true })} />
+                    <input type='number' className={'w-full'} placeholder="Телефон клиента" {...register("telephone", { required: true })} />
                     <button type="button" onClick={onSubmitPhone} className={'!size-fit !m-0 !h-full'} disabled={!token || !telephoneValue}>Поиск</button>
                 </div>
                 {contragent && <p>Выбран контрагент: <span>{contragent.name}</span></p>}
@@ -260,11 +290,23 @@ function App() {
                 <p className={'flex w-full justify-between'}>Итого товаров: <span className='font-bold'>{cartCount}</span></p>
                 <p className={'flex w-full justify-between'}>Сумма: <span className='font-bold'>{cartSum} ₽</span></p>
             </div>
-            <button type="submit">Создать продажу</button>
-            <button type="submit">Создать и провести</button>
+            <button type="submit" disabled={!isFormValid}>Создать продажу</button>
+            <button type="submit" disabled={!isFormValid}>Создать и провести</button>
         </form>
     </>
     )
 }
 
 export default App
+type PayloadProduct = {
+    nomenclature: number;
+    nomenclature_name: string;
+    quantity: number;
+    price: number;
+};
+
+export type Payload = FormData & {
+    contragent: number;
+    contragent_name: string;
+    goods: PayloadProduct[];
+};

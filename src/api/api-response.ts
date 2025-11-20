@@ -40,7 +40,7 @@ export type ResponseData =
     | { id: number; type: string; name?: never };
 
 
-export async function getClient(token: string, tel: number): Promise<ContragentResponse | null> {
+export async function getClient(token: string, tel: string | number): Promise<ContragentResponse | null> {
     try {
         const response = await fetch(`${apiUrl}/contragents/?token=` + token + `&phone=${tel}`);
         const data = await response.json();
