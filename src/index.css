@@ -75,7 +75,9 @@ input[type=number]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-
+html {
+  scrollbar-gutter: stable;
+}
 input[type=number] {
   -moz-appearance: textfield;
 }
