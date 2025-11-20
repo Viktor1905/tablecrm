@@ -1,6 +1,11 @@
 import './App.css'
-import {useState} from "react";
 import { useForm } from "react-hook-form";
+import {
+    getListResponse, type ResponseData,
+} from "./api/api-response.ts";
+import {useState} from "react";
+
+const apiUrl = import.meta.env.VITE_API_URL;
 
 type FormData = {
     token: string;
@@ -13,9 +18,7 @@ type FormData = {
 };
 
 function App() {
-    const [step, setStep] = useState<1 | 2>(1);
-
-    const { register, handleSubmit, reset } = useForm<FormData>({
+    const { register, handleSubmit, getValues } = useForm<FormData>({
         defaultValues: {
             token: "",
             telephone: null,
@@ -26,16 +29,42 @@ function App() {
             product: "",
         }
     });
-    const onSubmitToken = async (data: FormData) => {
-        const res = await fetch("/api/data?token=" + data.token);
+    const [accounts, setAccounts] = useState<ResponseData[]>([]);
+    const [warehouses, setWarehouses] = useState<ResponseData[]>([]);
+    const [organizations, setOrganizations] = useState<ResponseData[]>([]);
+    const [costTypes, setCostTypes] = useState<ResponseData[]>([]);
+
+
+    const onSubmitToken = async () => {
+        const token = getValues("token");
+        const res = await fetch(`${apiUrl}/docs_sales/?token=` + token);
+        if (!res.ok) {
+            alert('Failed to fetch token');
+            return;
+        }
+        try {
+            const [acc, wh, org, ct] = await Promise.all([
+                getListResponse(token, "payboxes"),
+                getListResponse(token, "warehouses"),
+                getListResponse(token, "organizations"),
+                getListResponse(token, "price_types")
+            ]);
+            if (acc) setAccounts(acc);
+            if (wh) setWarehouses(wh);
+            if (org) setOrganizations(org);
+            if (ct) setCostTypes(ct)
+        } catch (e) {
+            console.error("Ошибка при получении справочников:", e);
+        }
     }
+
     return (
     <>
         <form onSubmit={handleSubmit(onSubmitToken)} className={'w-full bg-white p-[15px] rounded-lg w-full max-w-[420px]'}>
             <div className={'flex flex-col w-full'}>
                 <label>Токен кассы</label>
                 <input placeholder="Токен" {...register("token", { required: true })} />
-                <button type="submit">Продолжить</button>
+                <button type="button" onClick={onSubmitToken}>Продолжить</button>
             </div>
             <div className={'flex flex-col w-full'}>
                 <label>Контрагент (поиск по телефону)</label>
@@ -43,31 +72,42 @@ function App() {
                     <input className={'w-full'} placeholder="Телефон клиента" {...register("telephone", { required: true })} />
                     <button type="submit" className={'!size-fit !m-0 !h-full'}>Поиск</button>
                 </div>
-
                 <p>Выбран контрагент: <span>someone</span></p>
             </div>
             <div className={'flex flex-col w-full'}>
                 <label>Счёт поступления</label>
                 <select {...register("account", { required: true })}>
                     <option value="">Выбрать счёт</option>
+                    {accounts.map((account) => (
+                        <option key={account.id} value={account.id}>{account.name ?? account.type}</option>))
+                    }
                 </select>
             </div>
             <div className={'flex flex-col w-full'}>
                 <label>Склад отгрузки</label>
                 <select {...register("warehouse", { required: true })}>
                     <option value="">Выбрать склад</option>
+                    {warehouses.map((warehouse) => (
+                        <option key={warehouse.id} value={warehouse.id}>{warehouse.name ?? warehouse.type}</option>))
+                    }
                 </select>
             </div>
             <div className={'flex flex-col w-full'}>
                 <label>Организация</label>
                 <select {...register("organization", { required: true })}>
                     <option value="">Выбрать организацию</option>
+                    {organizations.map((organization) => (
+                        <option key={organization.id} value={organization.id}>{organization.name ?? organization.type}</option>))
+                    }
                 </select>
             </div>
             <div className={'flex flex-col w-full'}>
             <label>Тип цены</label>
             <select {...register("costType", { required: true })}>
                 <option value="">Выбрать тип</option>
+                {costTypes.map((costType) => (
+                    <option key={costType.id} value={costType.id}>{costType.name ?? costType.type}</option>))
+                }
             </select>
             </div>
             <div className={'flex flex-col w-full'}>

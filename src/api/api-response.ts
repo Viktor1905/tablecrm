@@ -1,0 +1,41 @@
+const apiUrl = import.meta.env.VITE_API_URL;
+
+export async function getListResponse(token: string, endpoint: string): Promise<ResponseData[] | null> {
+    const nameField = endpoint === 'organizations' ? 'type' : 'name';
+    try {
+        const response = await fetch(`${apiUrl}/${endpoint}/?token=` + token);
+        if (!response.ok) {
+            return null;
+        }
+        const data = await response.json();
+        if (!Array.isArray(data.result)) return null;
+
+        const result: ResponseData[] | null = (data as { result: unknown[] }).result
+            .map((acc: unknown) => {
+                if (
+                    acc &&
+                    typeof acc === 'object' &&
+                    'id' in acc &&
+                    typeof (acc as Record<string, unknown>).id === 'number' &&
+                    nameField in acc &&
+                    typeof (acc as Record<string, unknown>)[nameField] === 'string'
+                ) {
+                    return {
+                        id: (acc as Record<string, unknown>).id,
+                        [nameField]: (acc as Record<string, unknown>)[nameField] as string
+                    } as ResponseData;
+                }
+                return null;
+            })
+            .filter((acc): acc is ResponseData => acc !== null);
+        return (result);
+    } catch (e) {
+        console.error("Ошибка при получении счетов:", e);
+        return null;
+    }
+}
+
+export type ResponseData =
+    | { id: number; name: string; type?: never }
+    | { id: number; type: string; name?: never };
+
