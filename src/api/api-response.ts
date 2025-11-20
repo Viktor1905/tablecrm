@@ -64,9 +64,9 @@ export type ContragentResponse = {
     name: string;
 }
 
-export async function getProduct(name: string, token: string): Promise<Product[] | null> {
+export async function getProducts(token: string): Promise<Product[] | null> {
     try {
-        const response = await fetch(`${apiUrl}/nomenclature/?token=` + token + `&name=${name}`);
+        const response = await fetch(`${apiUrl}/nomenclature/?token=` + token + `&limit=1000`);
         const data = await response.json();
         if (!data.result) {
             return null;
@@ -95,7 +95,7 @@ export async function getProduct(name: string, token: string): Promise<Product[]
 
     }
     catch (e) {
-        console.error("Ошибка при получении счетов:", e);
+        console.error("Ошибка при получении товаров:", e);
         return null;
     }
 }

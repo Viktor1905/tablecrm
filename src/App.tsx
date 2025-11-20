@@ -1,11 +1,11 @@
 import './App.css'
-import { useForm, useWatch } from "react-hook-form";
+import {Controller, useForm, useWatch} from "react-hook-form";
 import {
     type ContragentResponse,
     getClient,
-    getListResponse, getProduct, type Product, type ResponseData,
+    getListResponse, getProducts, type Product, type ResponseData,
 } from "./api/api-response.ts";
-import {useEffect, useMemo, useState} from "react";
+import {type ChangeEvent, useMemo, useState} from "react";
 
 const apiUrl = import.meta.env.VITE_API_URL;
 
@@ -20,7 +20,7 @@ type FormData = {
 };
 
 function App() {
-    const { register, handleSubmit, getValues, control } = useForm<FormData>({
+    const { register, handleSubmit, getValues, control, setValue } = useForm<FormData>({
         defaultValues: {
             token: "",
             telephone: null,
@@ -37,15 +37,18 @@ function App() {
     const [costTypes, setCostTypes] = useState<ResponseData[]>([]);
     const [token, setToken] = useState<string | null>(null);
     const [contragent, setContragent] = useState<ContragentResponse | null>(null);
-    const [products, setProducts] = useState<Product[] | null>(null);
-
+    const [productsCart, setProductsCart] = useState<Product[] | null>(null);
+    const [productArr, setProductArr] = useState<Product[] | null>(null);
+    const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
+    const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+    
     const cartSum = useMemo(() => {
-        return products?.reduce((acc, item) => acc + (item.count || 1) * item.prices[0].price, 0) || 0;
-    }, [products]);
+        return productsCart?.reduce((acc, item) => acc + (item.count || 1) * item.prices[0].price, 0) || 0;
+    }, [productsCart]);
 
     const cartCount = useMemo(() => {
-        return products?.reduce((acc, item) => acc + (item.count || 1), 0) || 0;
-    }, [products]);
+        return productsCart?.reduce((acc, item) => acc + (item.count || 1), 0) || 0;
+    }, [productsCart]);
     const telephoneValue = useWatch({
         control,
         name: "telephone"
@@ -70,6 +73,9 @@ function App() {
             if (wh) setWarehouses(wh);
             if (org) setOrganizations(org);
             if (ct) setCostTypes(ct)
+            const productRes = await getProducts(token)
+            setProductArr(productRes)
+            console.log(productRes)
         } catch (e) {
             alert("Ошибка при получении справочников:"+ e);
         }
@@ -86,34 +92,30 @@ function App() {
     const onAddProduct = async () => {
         const product = getValues("product");
         if(token === null || product === null) return
-        const productsResponse = await getProduct(product, token)
+        const productsResponse = structuredClone(selectedProduct)
         if (!productsResponse) {
             alert('Товары не найдены')
         } else {
-            if (products) {
-                const newProduct = productsResponse.find(pr =>
-                    !products.some(p => p.id === pr.id)
-                );
-                if (newProduct) {
-                    newProduct.count = 1
-                    setProducts([...products, newProduct]);
+            if (productsCart) {
+                if (selectedProduct) {
+                    productsResponse.count = 1
+                    setProductsCart([...productsCart, productsResponse]);
                 } else {
                     alert('Товар уже добавлен')
                 }
             } else {
-                if(productsResponse[0]){
-                    productsResponse[0].count = 1
-                    setProducts([productsResponse[0]]);
+                if(productsResponse){
+                    productsResponse.count = 1
+                    setProductsCart([productsResponse]);
                 }
-
             }
         }
 
     }
     const setProductCount = (product: Product, crement: '+' | '-') => {
-        if (!products) return;
+        if (!productsCart) return;
 
-        const newProducts = products.map(p => {
+        const newProducts = productsCart.map(p => {
             if (p.id !== product.id) return p;
 
             let newCount = p.count || 0;
@@ -127,8 +129,24 @@ function App() {
             return { ...p, count: newCount };
         }).filter(p => p.count ? p.count > 0 : 0);
 
-        setProducts(newProducts);
+        setProductsCart(newProducts);
     }
+    const handleSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        setValue("product", value);
+
+        if (value.length === 0) {
+            setFilteredProducts([]);
+            return;
+        }
+
+        const filtered = productArr?.filter(p =>
+            p.name.toLowerCase().includes(value.toLowerCase())
+        ) || [];
+
+        setFilteredProducts(filtered.slice(0, 50));
+    };
+
     return (
     <>
         <form onSubmit={handleSubmit(onSubmitToken)} className={'w-full bg-white p-[15px] rounded-lg w-full max-w-[420px]'}>
@@ -183,12 +201,47 @@ function App() {
             </div>
             <div className={'flex flex-col w-full'}>
                 <label>Поиск товара</label>
-                <div className={'flex w-full gap-[8px] items-center'}>
-                    <input className={'w-full'} placeholder="Введите название" {...register("product", { required: true })} />
-                    <button type="button" onClick={onAddProduct} className={'!px-[10px] !size-fit !m-0'} disabled={!token || !telephoneValue}>Добавить</button>
+                <div className={'flex w-full gap-[8px] items-center relative'}>
+                    <Controller
+                        control={control}
+                        name="product"
+                        rules={{ required: true }}
+                        render={({ field }) => (
+                            <div className="relative w-full">
+                                <input
+                                    {...field}
+                                    placeholder="Введите название"
+                                    className="w-full border p-2"
+                                    onChange={e => {
+                                        field.onChange(e);
+                                        handleSearchChange(e);
+                                    }}
+                                />
+                                {filteredProducts.length > 0 && (
+                                    <ul className="absolute bg-white border w-full max-h-60 overflow-auto z-10">
+                                        {filteredProducts.map(p => (
+                                            <li
+                                                key={p.id}
+                                                className="p-2 hover:bg-gray-100 cursor-pointer"
+                                                onClick={() => {
+                                                    field.onChange(p.name);
+                                                    setFilteredProducts([]);
+                                                    setSelectedProduct(p)
+                                                }}
+                                            >
+                                                {p.name}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
+                    />
+
+                    <button type="button" onClick={onAddProduct} className={'!px-[10px] !size-fit !m-0'} disabled={!token || !getValues('product')}>Добавить</button>
                 </div>
-                {products && <div>
-                    {products.map((product) => (
+                {productsCart && <div>
+                    {productsCart.map((product) => (
                         <div key={product.id} className={'flex w-full gap-[8px] items-center justify-between'}>
                             <div className='flex flex-col w-full items-start'>
                                 <span>{product.name}</span>
